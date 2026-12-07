@@ -194,36 +194,43 @@ public void sendAutoMatchAlert(String studentName, String matchedSkill, int xp) 
         otpCache.put(email, otp);
 
         if (brevoApiKey != null && !brevoApiKey.isBlank()) {
-            RestTemplate restTemplate = new RestTemplate();
+            try {
+                RestTemplate restTemplate = new RestTemplate();
 
-            HttpHeaders headers = new HttpHeaders();
-            headers.setContentType(MediaType.APPLICATION_JSON);
-            headers.set("api-key", brevoApiKey.trim());
+                HttpHeaders headers = new HttpHeaders();
+                headers.setContentType(MediaType.APPLICATION_JSON);
+                headers.set("api-key", brevoApiKey.trim());
 
-            Map<String, Object> body = new HashMap<>();
+                Map<String, Object> body = new HashMap<>();
 
-            Map<String, String> sender = new HashMap<>();
-            sender.put("name", "SCC Mainframe");
-            sender.put("email", "sccmainframe.nagpur@gmail.com");
+                Map<String, String> sender = new HashMap<>();
+                sender.put("name", "SCC Mainframe");
+                sender.put("email", "sccmainframe.nagpur@gmail.com");
 
-            Map<String, String> recipient = new HashMap<>();
-            recipient.put("email", email);
+                Map<String, String> recipient = new HashMap<>();
+                recipient.put("email", email);
 
-            body.put("sender", sender);
-            body.put("to", List.of(recipient));
-            body.put("subject", "SCC OTP Verification");
-            body.put("htmlContent", "<h2>Your OTP is: " + otp + "</h2><p>Valid for 5 minutes.</p>");
+                body.put("sender", sender);
+                body.put("to", List.of(recipient));
+                body.put("subject", "SCC OTP Verification");
+                body.put("htmlContent", "<h2>Your OTP is: " + otp + "</h2><p>Valid for 5 minutes.</p>");
 
-            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
+                HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
 
-            ResponseEntity<String> response = restTemplate.postForEntity(
-                    "https://api.brevo.com/v3/smtp/email",
-                    request,
-                    String.class
-            );
+                ResponseEntity<String> response = restTemplate.postForEntity(
+                        "https://api.brevo.com/v3/smtp/email",
+                        request,
+                        String.class
+                );
 
-            System.out.println("OTP Dispatched via Brevo: " + response.getBody());
-            return;
+                System.out.println("OTP Dispatched via Brevo: " + response.getBody());
+                return;
+            } catch (Exception brevoEx) {
+                System.err.println("Brevo API failed, attempting SMTP fallback: " + brevoEx.getMessage());
+                if (mailUsername == null || mailUsername.isBlank()) {
+                    throw new RuntimeException("Brevo OTP failed: " + brevoEx.getMessage(), brevoEx);
+                }
+            }
         }
 
         if (mailUsername != null && !mailUsername.isBlank()) {
