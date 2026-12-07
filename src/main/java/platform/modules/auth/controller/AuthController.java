@@ -65,7 +65,14 @@ public class AuthController {
         }
 
         String otp = String.valueOf((int) ((Math.random() * 900000) + 100000));
-        emailService.sendOTP(email.trim(), otp);
+        try {
+            emailService.sendOTP(email.trim(), otp);
+        } catch (Exception ex) {
+            return ResponseEntity.status(HttpStatus.BAD_GATEWAY).body(Map.of(
+                    "success", false,
+                    "message", "Failed to send OTP email: " + ex.getMessage()
+            ));
+        }
 
         return ResponseEntity.ok(Map.of(
                 "success", true,

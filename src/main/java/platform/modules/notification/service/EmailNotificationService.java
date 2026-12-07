@@ -187,61 +187,61 @@ public void sendAutoMatchAlert(String studentName, String matchedSkill, int xp) 
     @Value("${BREVO_API_KEY:}")
     private String brevoApiKey;
 
-    @Async
+    @Value("${spring.mail.username:}")
+    private String mailUsername;
+
     public void sendOTP(String email, String otp) {
         otpCache.put(email, otp);
 
-        try {
+        if (brevoApiKey != null && !brevoApiKey.isBlank()) {
+            RestTemplate restTemplate = new RestTemplate();
 
-           RestTemplate restTemplate = new RestTemplate();
+            HttpHeaders headers = new HttpHeaders();
+            headers.setContentType(MediaType.APPLICATION_JSON);
+            headers.set("api-key", brevoApiKey.trim());
 
-HttpHeaders headers = new HttpHeaders();
-headers.setContentType(MediaType.APPLICATION_JSON);
+            Map<String, Object> body = new HashMap<>();
 
-headers.set("api-key", brevoApiKey);
+            Map<String, String> sender = new HashMap<>();
+            sender.put("name", "SCC Mainframe");
+            sender.put("email", "sccmainframe.nagpur@gmail.com");
 
-Map<String, Object> body = new HashMap<>();
+            Map<String, String> recipient = new HashMap<>();
+            recipient.put("email", email);
 
-Map<String, String> sender = new HashMap<>();
-sender.put("name", "SCC Mainframe");
-sender.put("email", "sccmainframe.nagpur@gmail.com");
+            body.put("sender", sender);
+            body.put("to", List.of(recipient));
+            body.put("subject", "SCC OTP Verification");
+            body.put("htmlContent", "<h2>Your OTP is: " + otp + "</h2><p>Valid for 5 minutes.</p>");
 
-List<Map<String, String>> to = new ArrayList<>();
+            HttpEntity<Map<String, Object>> request = new HttpEntity<>(body, headers);
 
-Map<String, String> recipient = new HashMap<>();
-recipient.put("email", email);
-
-to.add(recipient);
-
-body.put("sender", sender);
-body.put("to", to);
-body.put("subject", "SCC OTP Verification");
-
-String htmlContent =
-        "<h2>Your OTP is: " + otp + "</h2>" +
-        "<p>Valid for 5 minutes.</p>";
-
-body.put("htmlContent", htmlContent);
-
-HttpEntity<Map<String, Object>> request =
-        new HttpEntity<>(body, headers);
-
-ResponseEntity<String> response = restTemplate.postForEntity(
-        "https://api.brevo.com/v3/smtp/email",
-        request,
-        String.class
-);
-
-            System.out.println("Async OTP Dispatched: " + response.getBody());
-
-        } catch (Exception e) {
-
-            e.printStackTrace();
-
-            throw new RuntimeException(
-                    "OTP transmission failed: "
-                            + e.getMessage()
+            ResponseEntity<String> response = restTemplate.postForEntity(
+                    "https://api.brevo.com/v3/smtp/email",
+                    request,
+                    String.class
             );
+
+            System.out.println("OTP Dispatched via Brevo: " + response.getBody());
+            return;
         }
+
+        if (mailUsername != null && !mailUsername.isBlank()) {
+            try {
+                MimeMessage message = mailSender.createMimeMessage();
+                MimeMessageHelper helper = new MimeMessageHelper(message, true);
+                helper.setFrom("sccmainframe.nagpur@gmail.com", "SCC Mainframe");
+                helper.setTo(email);
+                helper.setSubject("SCC OTP Verification");
+                helper.setText("<h2>Your OTP is: " + otp + "</h2><p>Valid for 5 minutes.</p>", true);
+                mailSender.send(message);
+                System.out.println("OTP Dispatched via SMTP to " + email);
+                return;
+            } catch (Exception e) {
+                throw new RuntimeException("SMTP OTP transmission failed: " + e.getMessage(), e);
+            }
+        }
+
+        throw new IllegalStateException("Email service not configured: set BREVO_API_KEY or SPRING_MAIL_USERNAME/SPRING_MAIL_PASSWORD");
     }
 }
