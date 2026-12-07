@@ -184,7 +184,7 @@ public void sendAutoMatchAlert(String studentName, String matchedSkill, int xp) 
 
 
 
-    @Value("${BREVO_API_KEY}")
+    @Value("${BREVO_API_KEY:}")
     private String brevoApiKey;
 
     @Async
